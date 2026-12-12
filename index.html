@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PACE Web — Adaptive Voice Dictation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <h1 class="brand-title">PACE</h1>
+        <span class="brand-badge">WEB</span>
+      </div>
+      <div class="header-status">
+        <span id="wakeLockBadge" class="pill pill-muted hidden" title="Screen Wake Lock status">Screen Awake</span>
+        <span id="stateBadge" class="pill pill-ready">Ready</span>
+      </div>
+    </header>
+
+    <!-- VIEW 1: NOTES INPUT & SETUP -->
+    <main id="setupView" class="view active" aria-label="Notes setup">
+      <section class="card">
+        <div class="card-header">
+          <label for="notesInput" class="section-title">Paste your study notes</label>
+          <div class="editor-actions">
+            <button id="pasteBtn" type="button" class="btn btn-sm btn-secondary">Paste</button>
+            <button id="clearNotesBtn" type="button" class="btn btn-sm btn-danger-outline">Clear / New Notes</button>
+          </div>
+        </div>
+
+        <textarea
+          id="notesInput"
+          class="notes-textarea"
+          rows="8"
+          placeholder="Paste or type your study notes here... PACE will split them into natural phrases, speak at your writing pace, and auto-save your position."
+          spellcheck="true"
+        ></textarea>
+
+        <div class="meta-row">
+          <span id="notesMeta" class="muted-text">0 words</span>
+          <span id="savedStatusText" class="saved-text">Auto-saved locally</span>
+        </div>
+      </section>
+
+      <section class="card options-card">
+        <div class="option-grid">
+          <div class="option-item option-full">
+            <label for="voiceSelect" class="field-label">Reader Voice</label>
+            <div class="voice-row">
+              <select id="voiceSelect" class="select-input"></select>
+              <button id="testVoiceBtn" type="button" class="btn btn-secondary btn-test-voice">Test Voice</button>
+            </div>
+          </div>
+
+          <div class="option-item">
+            <div class="label-between">
+              <label for="speechRateInput" class="field-label">Voice Speed</label>
+              <span id="speechRateValue" class="value-chip">1.0×</span>
+            </div>
+            <input id="speechRateInput" type="range" min="0.65" max="1.6" step="0.05" value="1.0" class="range-input" />
+          </div>
+
+          <div class="option-item">
+            <span class="field-label">Writing Pace (WPM)</span>
+            <div class="stepper-row">
+              <button id="setupWpmMinus" type="button" class="btn btn-stepper" aria-label="Decrease starting WPM">−</button>
+              <span id="setupWpmValue" class="stepper-readout">35 WPM</span>
+              <button id="setupWpmPlus" type="button" class="btn btn-stepper" aria-label="Increase starting WPM">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toggles-stack">
+          <label class="toggle-row" for="punctToggle">
+            <span class="toggle-text">
+              <strong>Speak punctuation aloud</strong>
+              <small>Reads "comma", "full stop", "question mark", etc.</small>
+            </span>
+            <input id="punctToggle" type="checkbox" class="switch-input" />
+          </label>
+
+          <label class="toggle-row" for="micSetupToggle">
+            <span class="toggle-text">
+              <strong>Hands-free voice commands</strong>
+              <small id="micSupportNote">Listen during writing pauses ("next", "hmm", "wait", or written words)</small>
+            </span>
+            <input id="micSetupToggle" type="checkbox" class="switch-input" checked />
+          </label>
+        </div>
+      </section>
+
+      <section class="voice-guide-card">
+        <p class="guide-heading">Voice Controls While Writing</p>
+        <ul class="guide-list">
+          <li><strong>"next"</strong> or <strong>"hmm"</strong> — jump to next phrase &amp; increase speed</li>
+          <li><strong>"wait"</strong> or <strong>"pause"</strong> — pause immediately · <strong>"start"</strong> or <strong>"resume"</strong> — continue</li>
+          <li><strong>Say last 1–3 words written</strong> — jump back and re-anchor dictation there</li>
+        </ul>
+      </section>
+
+      <div class="start-cta-row">
+        <button id="startBtn" type="button" class="btn btn-primary btn-hero">Start Dictation</button>
+        <button id="startOverBtn" type="button" class="btn btn-secondary btn-hero-secondary hidden">Start from Word 1</button>
+      </div>
+    </main>
+
+    <!-- VIEW 2: ACTIVE READING & WRITING PAUSE -->
+    <main id="readingView" class="view" aria-label="Active dictation">
+      <div class="reading-topbar">
+        <button id="backBtn" type="button" class="btn btn-sm btn-secondary">← Edit Notes</button>
+        <span id="progressText" class="progress-text">0 / 0 words (0%)</span>
+        <button id="clearSessionBtn" type="button" class="btn btn-sm btn-danger-outline">Clear / New Notes</button>
+      </div>
+
+      <div class="overall-progress-track" aria-hidden="true">
+        <div id="overallProgressFill" class="overall-progress-fill"></div>
+      </div>
+
+      <!-- Active Phrase Highlight Card -->
+      <section class="card active-phrase-card" aria-live="polite">
+        <div class="phrase-card-meta">
+          <span id="phraseIndexLabel" class="muted-text">Phrase 1</span>
+          <span id="pauseTimerLabel" class="timer-chip">Ready</span>
+        </div>
+
+        <div id="activePhraseDisplay" class="active-phrase-text">
+          Tap Start to begin reading.
+        </div>
+
+        <!-- Smooth Green Pause Countdown Progress Bar -->
+        <div class="pause-bar-track" aria-label="Writing pause timer">
+          <div id="pauseBarFill" class="pause-bar-fill"></div>
+        </div>
+      </section>
+
+      <!-- Scrollable Context View (tap any word to jump manually) -->
+      <section class="card context-card">
+        <div class="context-header">
+          <span class="muted-text">Full Notes (tap any word to jump)</span>
+        </div>
+        <div id="documentContext" class="document-context"></div>
+      </section>
+
+      <!-- Mic Status & Live Personal WPM Strip -->
+      <section class="status-strip card">
+        <div class="mic-status-row">
+          <span id="micDot" class="mic-dot"></span>
+          <span id="feedbackBanner" class="feedback-text">Tap Pause or speak during the green pause.</span>
+        </div>
+        <div id="personalSpeedLine" class="personal-speed-line">
+          Your speed is 35 words per min
+        </div>
+      </section>
+
+      <!-- Thumb-Friendly Sticky Mobile Control Deck -->
+      <nav class="control-deck" aria-label="Dictation controls">
+        <div class="deck-row-primary">
+          <button id="playPauseBtn" type="button" class="btn btn-primary btn-thumb-lg">Pause</button>
+          <button id="micToggleBtn" type="button" class="btn btn-mic btn-thumb-lg" aria-pressed="true">Mic: On</button>
+        </div>
+
+        <div class="deck-row-secondary">
+          <button id="rewindBtn" type="button" class="btn btn-secondary btn-thumb">⏮ Rewind</button>
+          <button id="nextBtn" type="button" class="btn btn-secondary btn-thumb">Next ⏭</button>
+          <button id="wpmMinusBtn" type="button" class="btn btn-secondary btn-thumb">WPM −</button>
+          <button id="wpmPlusBtn" type="button" class="btn btn-secondary btn-thumb">WPM +</button>
+        </div>
+      </nav>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
